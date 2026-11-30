@@ -24,6 +24,9 @@ function buildChartData(chartData) {
 
   const pointColors = bondPoints.map(p => getBreakevenColor(p.y, p.bandCeiling))
 
+  const mepHistory = (chartData.mep_history || []).map(p => ({ x: new Date(p.date + 'T12:00:00'), y: p.value }))
+  const lastIdx = mepHistory.length - 1
+
   return {
     datasets: [
       {
@@ -51,6 +54,22 @@ function buildChartData(chartData) {
         showLine: false,
         order: 1,
       },
+      ...(mepHistory.length ? [{
+        label: 'Dólar MEP (últimos 6 meses y hoy)',
+        type: 'line',
+        data: mepHistory,
+        borderColor: '#C9A96E',
+        backgroundColor: '#C9A96E',
+        borderWidth: 2,
+        tension: 0.2,
+        pointRadius: mepHistory.map((_, i) => (i === lastIdx ? 6 : 0)),
+        pointHoverRadius: mepHistory.map((_, i) => (i === lastIdx ? 8 : 4)),
+        pointBackgroundColor: '#C9A96E',
+        pointBorderColor: '#1e3c72',
+        pointBorderWidth: 2,
+        fill: false,
+        order: 0,
+      }] : []),
     ],
   }
 }
@@ -94,6 +113,11 @@ const CHART_OPTIONS = {
               `${icon} ${diff > 0 ? 'Por encima del techo' : 'Por debajo del techo'}`,
             ]
           }
+          if (ctx.dataset.label?.startsWith('Dólar MEP')) {
+            return ctx.dataIndex === ctx.dataset.data.length - 1
+              ? `Dólar MEP hoy: $${ctx.parsed.y.toFixed(0)}`
+              : `Dólar MEP: $${ctx.parsed.y.toFixed(0)}`
+          }
           return `Techo Banda: $${ctx.parsed.y.toFixed(0)}`
         },
       },
@@ -107,7 +131,7 @@ const CHART_OPTIONS = {
         displayFormats: { month: 'MMM yyyy' },
         tooltipFormat: 'dd/MM/yyyy',
       },
-      title: { display: true, text: 'Fecha de Vencimiento', font: { size: 12 } },
+      title: { display: true, text: 'Fecha', font: { size: 12 } },
       ticks: { maxRotation: 45, minRotation: 45, font: { size: 10 } },
       grid: { color: 'rgba(0,0,0,0.06)' },
     },

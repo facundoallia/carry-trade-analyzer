@@ -160,6 +160,7 @@ class CarryTradeCalculator:
         """Calcula todas las métricas de carry trade"""
         market_data = self.data_fetcher.fetch_all_data()
         mep_rate = market_data['mep_rate']
+        self._last_mep = mep_rate
 
         if not market_data['instruments'] or mep_rate is None:
             return pd.DataFrame()
@@ -246,7 +247,26 @@ class CarryTradeCalculator:
             'expiration_dates': [d.strftime('%Y-%m-%d') for d in carry_df['expiration'].tolist()],
             'band_projection_dates': band_projection_dates,
             'band_projection_values': band_projection_values,
+            'mep_history': self._mep_history(getattr(self, '_last_mep', None)),
         }
+
+    def _mep_history(self, mep_now: Optional[float], months: int = 6) -> List[Dict[str, Any]]:
+        """Dólar MEP de cierre (venta) de los últimos meses, días hábiles, y el valor actual al final."""
+        today = date.today()
+        since = (today - relativedelta(months=months)).isoformat()
+        points = []
+        try:
+            r = requests.get('https://api.argentinadatos.com/v1/cotizaciones/dolares/bolsa', timeout=8)
+            r.raise_for_status()
+            for row in r.json():
+                f = row.get('fecha', '')
+                if since <= f < today.isoformat() and row.get('venta') and date.fromisoformat(f).weekday() < 5:
+                    points.append({'date': f, 'value': float(row['venta'])})
+        except Exception as e:
+            print(f"[WARN] No se pudo traer el histórico del MEP: {e}")
+        if mep_now:
+            points.append({'date': today.isoformat(), 'value': float(mep_now)})
+        return points
 
     def get_color_limits(self) -> Dict[str, float]:
         carry_df = self.calculate_carry_metrics()
